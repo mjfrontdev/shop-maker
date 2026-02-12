@@ -1,0 +1,234 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id            String            @id @default(uuid())
+  name          String
+  email         String            @unique
+  password      String
+  role          String            @default("seller")
+  stores        Store[]
+  subscriptions Subscription[]
+  payments      Payment[]
+  teamMembers   StoreTeamMember[]
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+}
+
+model Store {
+  id           String            @id @default(uuid())
+  name         String
+  slug         String            @unique
+  logo         String?
+  description  String?
+  primaryColor String            @default("#3b82f6")
+  theme        String            @default("light")
+  ownerId      String
+  owner        User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  products     Product[]
+  orders       Order[]
+  pageViews    PageView[]
+  dailyStats   DailyStats[]
+  pages        Page[]
+  blogPosts    BlogPost[]
+  faqs         FAQ[]
+  banners      Banner[]
+  teamMembers  StoreTeamMember[]
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+}
+
+model Product {
+  id          String      @id @default(uuid())
+  title       String
+  description String?
+  price       Int
+  stock       Int         @default(0)
+  image       String?
+  isActive    Boolean     @default(true)
+  storeId     String
+  store       Store       @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  orderItems  OrderItem[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+}
+
+model Order {
+  id         String      @id @default(uuid())
+  storeId    String
+  store      Store       @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  status     String      @default("pending")
+  total      Int
+  customerName  String
+  customerPhone String
+  customerAddress String?
+  items      OrderItem[]
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+}
+
+model OrderItem {
+  id        String  @id @default(uuid())
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+  quantity  Int
+  price     Int
+  orderId   String
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+// ==================== Analytics ====================
+
+model PageView {
+  id        String   @id @default(uuid())
+  storeId   String
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  path      String
+  ip        String?
+  userAgent String?
+  referrer  String?
+  createdAt DateTime @default(now())
+}
+
+model DailyStats {
+  id        String   @id @default(uuid())
+  storeId   String
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  date      DateTime
+  views     Int      @default(0)
+  orders    Int      @default(0)
+  revenue   Int      @default(0)
+
+  @@unique([storeId, date])
+}
+
+// ==================== Billing ====================
+
+model Plan {
+  id            String         @id @default(uuid())
+  name          String
+  nameEn        String
+  price         Int
+  duration      Int            @default(30) // days
+  storesLimit   Int
+  productsLimit Int
+  pagesLimit    Int
+  features      String         // JSON array
+  isActive      Boolean        @default(true)
+  order         Int            @default(0)
+  subscriptions Subscription[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+}
+
+model Subscription {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planId    String
+  plan      Plan     @relation(fields: [planId], references: [id])
+  status    String   @default("active") // active, expired, cancelled
+  startDate DateTime @default(now())
+  endDate   DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Payment {
+  id             String   @id @default(uuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subscriptionId String?
+  amount         Int
+  status         String   // pending, completed, failed
+  gateway        String   // mock, zarinpal, stripe
+  trackingCode   String?
+  description    String?
+  createdAt      DateTime @default(now())
+}
+
+// ==================== Content ====================
+
+model Page {
+  id        String      @id @default(uuid())
+  storeId   String
+  store     Store       @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  title     String
+  slug      String
+  content   String      @default("[]") // JSON for structured content
+  isActive  Boolean     @default(true)
+  order     Int         @default(0)
+  blocks    PageBlock[]
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  @@unique([storeId, slug])
+}
+
+model PageBlock {
+  id       String  @id @default(uuid())
+  pageId   String
+  page     Page    @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  type     String  // text, image, button, slider, products, html
+  content  String  // JSON content
+  order    Int
+  settings String? // JSON for styling options
+}
+
+model BlogPost {
+  id          String    @id @default(uuid())
+  storeId     String
+  store       Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  title       String
+  slug        String
+  excerpt     String?
+  content     String
+  image       String?
+  isPublished Boolean   @default(false)
+  publishedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([storeId, slug])
+}
+
+model FAQ {
+  id       String  @id @default(uuid())
+  storeId  String
+  store    Store   @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  question String
+  answer   String
+  order    Int     @default(0)
+  isActive Boolean @default(true)
+}
+
+model Banner {
+  id       String  @id @default(uuid())
+  storeId  String
+  store    Store   @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  title    String
+  image    String
+  link     String?
+  order    Int     @default(0)
+  isActive Boolean @default(true)
+}
+
+// ==================== Team ====================
+
+model StoreTeamMember {
+  id        String   @id @default(uuid())
+  storeId   String
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      String   // owner, manager, viewer
+  createdAt DateTime @default(now())
+
+  @@unique([storeId, userId])
+}
